@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WT-SkunkWorks
+Comment=War Thunder suggestion feeds with optional Discord posting
+Exec=wt-skunkworks
+Icon=io.github.pixtolero.WTSkunkWorks
+Terminal=false
+Categories=GNOME;GTK;Network;News;
+Keywords=War Thunder;suggestions;forum;feed;discord;
+StartupWMClass=io.github.pixtolero.WTSkunkWorks
