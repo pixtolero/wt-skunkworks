@@ -1,5 +1,7 @@
 # WT-SkunkWorks
 
+Licensed under the [MIT License](LICENSE).
+
 A GTK4 / libadwaita reader for the War Thunder forum suggestion feeds, with
 optional posting of new entries to a Discord channel. Unofficial fan project,
 not affiliated with Gaijin Entertainment.

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "pixtolero" }]
+name = "wt-skunkworks"
+version = "0.1.0"
+description = "War Thunder suggestion feeds in a GTK4/libadwaita app, with optional Discord posting"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "feedparser",
+    "requests",
+    "beautifulsoup4",
+]
+
+[project.optional-dependencies]
+gui = ["PyGObject"]
+
+[project.scripts]
+wt-skunkworks = "wt_skunkworks.cli:main"
+
+[tool.setuptools]
+packages = ["wt_skunkworks"]
