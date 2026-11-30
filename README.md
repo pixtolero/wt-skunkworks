@@ -47,14 +47,14 @@ To get a launcher and icon in your menu, copy `data/*.desktop` to
 `~/.local/share/applications/` and `data/icons/hicolor` to
 `~/.local/share/icons/hicolor`.
 
-## Full post and votes
+## Full post and polls
 
 When you select an entry, the app loads the topic's JSON from the forum
-(`/t/<id>.json`) to show the complete first post (paragraphs kept) and, if the
-forum exposes it, the current vote count (`vote_count`, with a note when the
-topic is closed). If the forum does not provide the count, only the full post
-is shown. The same data is added to Discord embeds (a "Votes" field, and the
-full text of monthly reports up to Discord's limit).
+(`/t/<id>.json`) to show the complete first post (paragraphs and clickable
+links kept) and its polls: question, result per option, number of voters and
+whether the vote is still in progress. The same data goes into Discord embeds
+(links as markdown, one "poll" field per question, full text of monthly
+reports up to Discord's limit).
 
 ## Discord
 

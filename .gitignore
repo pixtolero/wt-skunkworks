@@ -1,0 +1,9 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+suggestions_seen.json
+settings.json
+seen.json
