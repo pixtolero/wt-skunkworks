@@ -1,10 +1,23 @@
 [Desktop Entry]
 Type=Application
+Version=1.5
 Name=WT-SkunkWorks
+GenericName=Suggestion reader
+GenericName[fr]=Lecteur de suggestions
+GenericName[ru]=Читатель предложений
+GenericName[es]=Lector de sugerencias
+GenericName[de]=Vorschlags-Reader
+GenericName[it]=Lettore di suggerimenti
 Comment=War Thunder suggestion feeds with optional Discord posting
+Comment[fr]=Flux de suggestions War Thunder, avec publication Discord optionnelle
+Comment[ru]=Ленты предложений War Thunder с публикацией в Discord
+Comment[es]=Canales de sugerencias de War Thunder con publicación opcional en Discord
+Comment[de]=War-Thunder-Vorschlags-Feeds mit optionaler Discord-Veröffentlichung
+Comment[it]=Feed dei suggerimenti di War Thunder con pubblicazione opzionale su Discord
 Exec=wt-skunkworks
 Icon=io.github.pixtolero.WTSkunkWorks
 Terminal=false
-Categories=GNOME;GTK;Network;News;
+StartupNotify=true
+Categories=GTK;GNOME;Network;News;
 Keywords=War Thunder;suggestions;forum;feed;discord;
 StartupWMClass=io.github.pixtolero.WTSkunkWorks

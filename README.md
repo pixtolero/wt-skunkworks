@@ -3,12 +3,18 @@
 Licensed under the [MIT License](LICENSE).
 
 A GTK4 / libadwaita reader for the War Thunder forum suggestion feeds, with
-optional posting of new entries to a Discord channel. Unofficial fan project,
-not affiliated with Gaijin Entertainment.
+optional posting of new entries to a Discord channel.
 
 The window has three panes: a rail with one tab per feed (with entry counts),
-the list of entries (with search), and a reading pane with the summary, image,
-"Open on the forum" and, for new suggestions, "Vote for this suggestion".
+the list of entries (with search), and a reading pane with the full post, its
+image, its poll results, "Open on the forum" and, for new suggestions, "Vote
+for this suggestion".
+
+<!-- Screenshots: add the images to docs/screenshots/ and reference them here, e.g.
+## Screenshots
+
+![Main window](docs/screenshots/main-window.png)
+-->
 
 | Feed | Source category |
 |------|-----------------|
@@ -24,7 +30,41 @@ corrections are welcome (`wt_skunkworks/i18n.py`).
 
 ## Install
 
-Requires Python 3.10+, GTK 4 and libadwaita 1.4+.
+### Quick install (Linux)
+
+```bash
+git clone https://github.com/pixtolero/wt-skunkworks
+cd wt-skunkworks
+./install.sh
+```
+
+The script:
+
+1. checks the dependencies and, if some are missing, installs them with your
+   package manager (`apt`, `dnf`, `pacman` or `zypper`, through `sudo`);
+2. copies the application to `~/.local/lib/wt-skunkworks` and creates the
+   `wt-skunkworks` command in `~/.local/bin`;
+3. installs the menu entry (`.desktop` file) and the icons, so WT-SkunkWorks
+   shows up in your applications menu.
+
+| Option | Effect |
+|--------|--------|
+| `--system` | install for all users in `/usr/local` (uses `sudo`) |
+| `--prefix DIR` | install under `DIR` instead of `~/.local` |
+| `--no-deps` | do not touch the package manager |
+| `-y`, `--yes` | do not ask for confirmation when installing packages |
+| `--uninstall` | remove the application (add `--system` or `--prefix` if you used them); your settings and history are kept |
+
+Requirements: Python 3.10+, GTK 4 and **libadwaita 1.4+**. That means for
+example Ubuntu 23.10 or later, Debian 13 or later, Fedora 39 or later,
+openSUSE Tumbleweed, Arch. Older releases (Ubuntu 22.04, Debian 12) ship an
+older libadwaita and are not supported.
+
+Running `./install.sh` again updates an existing installation.
+
+### Manual install
+
+Install the dependencies yourself:
 
 ```bash
 # Debian / Ubuntu
@@ -33,19 +73,21 @@ sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-feedparser pytho
 sudo dnf install python3-gobject gtk4 libadwaita python3-feedparser python3-requests python3-beautifulsoup4
 # Arch
 sudo pacman -S python-gobject gtk4 libadwaita python-feedparser python-requests python-beautifulsoup4
+# openSUSE
+sudo zypper install python3-gobject typelib-1_0-Gtk-4_0 typelib-1_0-Adw-1 python3-feedparser python3-requests python3-beautifulsoup4
 ```
 
-Then, from this directory:
+Then run it straight from the repository, without installing anything:
 
 ```bash
 python3 -m wt_skunkworks          # open the GUI (finds the icon in ./data/icons)
 ```
 
-or `pip install .` to get the `wt-skunkworks` command (use
-`--system-site-packages` in a venv so it can see the distro's PyGObject).
-To get a launcher and icon in your menu, copy `data/*.desktop` to
-`~/.local/share/applications/` and `data/icons/hicolor` to
-`~/.local/share/icons/hicolor`.
+or use `pip install .` to get the `wt-skunkworks` command (in a virtual
+environment, add `--system-site-packages` so it can see the distribution's
+PyGObject). The menu entry is `data/io.github.pixtolero.WTSkunkWorks.desktop`
+and the icons are in `data/icons/hicolor`: copy them to
+`~/.local/share/applications/` and `~/.local/share/icons/hicolor/`.
 
 ## Full post and polls
 
@@ -66,10 +108,12 @@ The webhook is stored in `~/.config/wt-skunkworks/settings.json` (mode 600).
 Headless / cron mode, no GTK needed:
 
 ```bash
-python3 -m wt_skunkworks --post              # post new entries
-python3 -m wt_skunkworks --post --dry-run    # print the embeds
-python3 -m wt_skunkworks --post --limit 3 --reset
+wt-skunkworks --post              # post new entries
+wt-skunkworks --post --dry-run    # print the embeds
+wt-skunkworks --post --limit 3 --reset
 ```
+
+(From a checkout without installing: `python3 -m wt_skunkworks --post`.)
 
 The webhook is read from, in order: the `WT_SUGGESTIONS_WEBHOOK_URL`
 environment variable, the settings file, a `.env` file in the current
@@ -79,7 +123,8 @@ directory. Already-posted topics are tracked in
 `wt_suggestions_feed.py` is kept as a drop-in replacement for the former
 script (it keeps using `suggestions_seen.json` next to it if present).
 
-## Status
+## Disclaimer
 
-The GUI has not been run against the live feeds yet; the monthly-report feed
-URL in particular still has to be confirmed.
+Unofficial fan project, not affiliated with or endorsed by Gaijin
+Entertainment or Lockheed Martin. War Thunder and Skunk Works are the property
+of their respective owners.
