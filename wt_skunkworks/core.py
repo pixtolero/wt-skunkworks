@@ -32,6 +32,7 @@ class Feed:
     tag: str            # English label used in Discord embeds
     color: int
     vote_button: bool = False
+    title_pattern: str = ""   # keep only entries whose title matches this regex (case-insensitive)
 
 
 FEEDS: list[Feed] = [
@@ -42,7 +43,7 @@ FEEDS: list[Feed] = [
     Feed("implemented", "https://forum.warthunder.com/c/suggestions-devs/implemented/47.rss",
          "Implemented To The Game", 0x23A559),
     Feed("report", "https://forum.warthunder.com/c/suggestions-news/44.rss",
-         "Monthly Report", 0x3584E4),
+         "Monthly Report", 0x3584E4, title_pattern=r"passed to (?:the )?dev"),
 ]
 
 VOTE_BUTTON_LABEL = "Vote for this Suggestion"
@@ -272,7 +273,11 @@ def fetch_feed(feed: Feed, limit: int, timeout: int = 30) -> list[Entry]:
     parsed = feedparser.parse(resp.content)
     if parsed.bozo and not parsed.entries:
         raise ValueError(f"Could not parse {feed.url}: {parsed.bozo_exception}")
-    return [entry_from_feedparser(e) for e in list(parsed.entries)[:limit]]
+    entries = list(parsed.entries)
+    if feed.title_pattern:  # e.g. the News category also holds recruiting or announcement posts
+        pattern = re.compile(feed.title_pattern, re.IGNORECASE)
+        entries = [e for e in entries if pattern.search(e.get("title", ""))]
+    return [entry_from_feedparser(e) for e in entries[:limit]]
 
 
 _TOPIC_ID_RE = re.compile(r"/t/(?:[^/?#]+/)?(\d+)")
