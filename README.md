@@ -10,11 +10,15 @@ the list of entries (with search), and a reading pane with the full post, its
 image, its poll results, "Open on the forum" and, for new suggestions, "Vote
 for this suggestion".
 
-<!-- Screenshots: add the images to docs/screenshots/ and reference them here, e.g.
 ## Screenshots
 
-![Main window](docs/screenshots/main-window.png)
--->
+![New suggestions, with the poll results of the selected topic](docs/screenshots/new-suggestions.png)
+
+| Passed to consideration | Implemented |
+|---|---|
+| ![Passed to consideration](docs/screenshots/passed-to-consideration.png) | ![Implemented](docs/screenshots/implemented.png) |
+| **Monthly reports** | **Preferences** |
+| ![Monthly reports](docs/screenshots/monthly-reports.png) | ![Preferences](docs/screenshots/preferences.png) |
 
 | Feed | Source category |
 |------|-----------------|
