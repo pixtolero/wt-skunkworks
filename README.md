@@ -25,7 +25,7 @@ for this suggestion".
 | New suggestions | `c/suggestions/31` |
 | Passed to consideration | `c/suggestions-devs/passed/46` |
 | Implemented | `c/suggestions-devs/implemented/47` |
-| Monthly reports | `c/suggestions-news/44` |
+| Monthly reports | `c/suggestions-news/44` (only the "Suggestions Passed to the Developers" posts) |
 
 The interface is in English by default; French, Russian, Spanish, German and
 Italian can be chosen in **Preferences** (applied after a restart). Discord
