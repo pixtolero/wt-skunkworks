@@ -30,6 +30,21 @@ jobs:
             exit 1
           fi
 
+      - name: Extract the changelog entry of this version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]:/ { exit }
+            found { print }
+          ' CHANGELOG.md > changelog-section.md
+          if ! grep -q '[^[:space:]]' changelog-section.md; then
+            echo "::error::CHANGELOG.md has no entry for version ${version} (expected a '## [${version}] - date' heading with content)"
+            exit 1
+          fi
+          cat changelog-section.md
+
       - name: Check the code
         run: |
           python -m compileall -q wt_skunkworks wt_suggestions_feed.py
@@ -50,16 +65,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          cat > notes.md <<'EOF'
-          **Install (Linux):** download `wt-skunkworks-VERSION.tar.gz`, extract it and run `./install.sh`.
-          See the README for the requirements (GTK 4, libadwaita 1.4+).
-
-          The wheel and the sdist only contain the Python package; the source archive also has the installer, the desktop entry and the icons.
-          EOF
-          sed -i "s/VERSION/${version}/g" notes.md
+          {
+            cat changelog-section.md
+            printf '\n### Install (Linux)\n\n'
+            printf 'Download `wt-skunkworks-%s.tar.gz`, extract it and run `./install.sh`. ' "$version"
+            printf 'See the README for the requirements (GTK 4, libadwaita 1.4+). '
+            printf 'The wheel and the sdist only contain the Python package.\n'
+          } > notes.md
           flags=""
           case "$version" in *-*) flags="--prerelease" ;; esac
           # shellcheck disable=SC2086
           gh release create "$GITHUB_REF_NAME" dist/* \
             --title "WT SkunkWorks ${version}" \
-            --notes-file notes.md --generate-notes $flags
+            --notes-file notes.md $flags
