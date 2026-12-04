@@ -345,6 +345,23 @@ _EXTRA3 = {
 for _code, _extra in _EXTRA3.items():
     STRINGS[_code].update(_extra)
 
+_EXTRA4 = {
+    "en": {"about_forum": "War Thunder suggestions forum", "about_legal_title": "Disclaimer",
+           "about_disclaimer": "Unofficial fan project, not affiliated with or endorsed by Gaijin Entertainment or Lockheed Martin. War Thunder and Skunk Works are the property of their respective owners."},
+    "fr": {"about_forum": "Forum des suggestions de War Thunder", "about_legal_title": "Avertissement",
+           "about_disclaimer": "Projet de fan non officiel, non affilié à Gaijin Entertainment ni à Lockheed Martin et non approuvé par elles. War Thunder et Skunk Works sont la propriété de leurs détenteurs respectifs."},
+    "ru": {"about_forum": "Форум предложений War Thunder", "about_legal_title": "Отказ от ответственности",
+           "about_disclaimer": "Неофициальный фанатский проект, не связанный с Gaijin Entertainment и Lockheed Martin и не одобренный ими. War Thunder и Skunk Works являются собственностью их владельцев."},
+    "es": {"about_forum": "Foro de sugerencias de War Thunder", "about_legal_title": "Aviso legal",
+           "about_disclaimer": "Proyecto de aficionados no oficial, sin relación con Gaijin Entertainment ni Lockheed Martin y no respaldado por ellas. War Thunder y Skunk Works son propiedad de sus respectivos dueños."},
+    "de": {"about_forum": "War-Thunder-Vorschlagsforum", "about_legal_title": "Haftungsausschluss",
+           "about_disclaimer": "Inoffizielles Fanprojekt, weder mit Gaijin Entertainment oder Lockheed Martin verbunden noch von ihnen unterstützt. War Thunder und Skunk Works sind Eigentum der jeweiligen Inhaber."},
+    "it": {"about_forum": "Forum dei suggerimenti di War Thunder", "about_legal_title": "Avvertenza",
+           "about_disclaimer": "Progetto amatoriale non ufficiale, non affiliato né approvato da Gaijin Entertainment o Lockheed Martin. War Thunder e Skunk Works sono di proprietà dei rispettivi titolari."},
+}
+for _code, _extra in _EXTRA4.items():
+    STRINGS[_code].update(_extra)
+
 _current = "en"
 
 
