@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile the Python code
+        run: python -m compileall -q wt_skunkworks wt_suggestions_feed.py
+
+      - name: Check the installer
+        run: |
+          bash -n install.sh
+          shellcheck --severity=warning install.sh
+
+      - name: Validate the desktop entry
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq desktop-file-utils
+          desktop-file-validate --no-hints data/io.github.pixtolero.WTSkunkWorks.desktop
