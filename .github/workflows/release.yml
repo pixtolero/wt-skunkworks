@@ -1,0 +1,65 @@
+name: Release
+
+# Push a tag such as v0.2.0 to publish a GitHub Release (see RELEASING.md).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # create the release and upload its files
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check that the tag matches the version in the code
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' wt_skunkworks/__init__.py)
+          proj=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+          echo "tag=$tag  wt_skunkworks=$pkg  pyproject=$proj"
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$proj" ]; then
+            echo "::error::The tag ($tag), wt_skunkworks/__init__.py ($pkg) and pyproject.toml ($proj) versions must match"
+            exit 1
+          fi
+
+      - name: Check the code
+        run: |
+          python -m compileall -q wt_skunkworks wt_suggestions_feed.py
+          bash -n install.sh
+
+      - name: Build the files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python -m pip install --upgrade build
+          python -m build   # wheel and sdist in dist/
+          git archive --format=tar.gz --prefix="wt-skunkworks-${version}/" \
+            -o "dist/wt-skunkworks-${version}.tar.gz" "$GITHUB_REF_NAME"
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          ls -l dist
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cat > notes.md <<'EOF'
+          **Install (Linux):** download `wt-skunkworks-VERSION.tar.gz`, extract it and run `./install.sh`.
+          See the README for the requirements (GTK 4, libadwaita 1.4+).
+
+          The wheel and the sdist only contain the Python package; the source archive also has the installer, the desktop entry and the icons.
+          EOF
+          sed -i "s/VERSION/${version}/g" notes.md
+          flags=""
+          case "$version" in *-*) flags="--prerelease" ;; esac
+          # shellcheck disable=SC2086
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "WT SkunkWorks ${version}" \
+            --notes-file notes.md --generate-notes $flags
