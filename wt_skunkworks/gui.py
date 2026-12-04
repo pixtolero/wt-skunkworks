@@ -21,6 +21,10 @@ from .i18n import LANGUAGES, set_language, t  # noqa: E402
 
 APP_ID = "io.github.pixtolero.WTSkunkWorks"
 APP_NAME = "WT-SkunkWorks"
+DEVELOPER = "pixtolero"
+DEVELOPER_URL = "https://github.com/pixtolero"
+REPO_URL = "https://github.com/pixtolero/wt-skunkworks"
+FORUM_URL = "https://forum.warthunder.com/c/suggestions/31"
 
 FEED_ICONS = {
     "new": "starred-symbolic",
@@ -759,18 +763,54 @@ class MainWindow(Adw.ApplicationWindow):
     def show_preferences(self, *_args) -> None:
         PreferencesWindow(self, self.settings).present()
 
+    def _debug_info(self) -> str:
+        """Plain-text details to paste in a bug report (no webhook URL, home folder shortened)."""
+        import platform
+
+        def short(path: Path) -> str:
+            return str(path).replace(str(Path.home()), "~")
+
+        lines = [
+            f"{APP_NAME} {__version__}",
+            f"Python {platform.python_version()} on {platform.platform()}",
+            f"GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()}.{Gtk.get_micro_version()}",
+            f"libadwaita {Adw.get_major_version()}.{Adw.get_minor_version()}.{Adw.get_micro_version()}",
+            f"Language: {self.settings.language}",
+            "Discord webhook: " + ("configured" if config.resolve_webhook(self.settings) else "not configured"),
+            f"Settings file: {short(config.settings_path())}",
+            f"State file: {short(config.state_path())}",
+        ]
+        for feed in core.FEEDS:
+            line = f"Feed {feed.key}: {len(self.entries.get(feed.key, []))} entries"
+            if feed.key in self.errors:
+                line += f" (last error: {self.errors[feed.key]})"
+            lines.append(line)
+        return "\n".join(lines)
+
     def show_about(self, *_args) -> None:
         if hasattr(Adw, "AboutDialog"):
-            dialog = Adw.AboutDialog()
-            dialog.set_application_name(APP_NAME)
-            dialog.set_application_icon(APP_ID)
-            dialog.set_version(__version__)
-            dialog.set_comments(t("about_comments"))
-            dialog.present(self)
+            about = Adw.AboutDialog()
+        else:  # libadwaita 1.4
+            about = Adw.AboutWindow(transient_for=self, modal=True)
+        about.set_application_name(APP_NAME)
+        about.set_application_icon(APP_ID)
+        about.set_developer_name(DEVELOPER)
+        about.set_version(__version__)
+        about.set_comments(t("about_comments"))
+        about.set_website(REPO_URL)
+        about.set_issue_url(REPO_URL + "/issues")
+        about.set_copyright(f"\u00a9 2026 {DEVELOPER}")
+        about.set_license_type(Gtk.License.MIT_X11)
+        about.set_developers([f"{DEVELOPER} {DEVELOPER_URL}"])
+        about.add_link(t("about_forum"), FORUM_URL)
+        about.add_legal_section(t("about_legal_title"), None, Gtk.License.CUSTOM,
+                                t("about_disclaimer"))
+        about.set_debug_info(self._debug_info())
+        about.set_debug_info_filename("wt-skunkworks-debug.txt")
+        if isinstance(about, Adw.AboutDialog):
+            about.present(self)
         else:
-            Adw.AboutWindow(transient_for=self, application_name=APP_NAME,
-                            application_icon=APP_ID, version=__version__,
-                            comments=t("about_comments")).present()
+            about.present()
 
 
 class BulletinApp(Adw.Application):
