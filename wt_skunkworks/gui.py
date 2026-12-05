@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
-from . import __version__, config, core  # noqa: E402
+from . import __version__, config, core, update  # noqa: E402
 from .i18n import LANGUAGES, set_language, t  # noqa: E402
 
 APP_ID = "io.github.pixtolero.WTSkunkWorks"
@@ -124,7 +124,15 @@ class PreferencesWindow(Adw.PreferencesWindow):
         self.discord_row.connect("notify::value", self._on_discord_changed)
         general.add(self.discord_row)
 
+        self.updates_row = Adw.SwitchRow(title=t("pref_updates"), subtitle=t("pref_updates_desc"))
+        self.updates_row.set_active(settings.check_updates)
+        self.updates_row.connect("notify::active", self._on_updates_changed)
+        general.add(self.updates_row)
+
         self.connect("close-request", self._on_close)
+
+    def _on_updates_changed(self, row, _pspec) -> None:
+        self.settings.check_updates = row.get_active()
 
     def _validate_webhook(self) -> None:
         text = self.webhook_row.get_text().strip()
@@ -196,6 +204,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.search_bar.set_key_capture_widget(self)
         self.set_feed(0)
         GLib.idle_add(self._initial_refresh)
+        if settings.check_updates:
+            self.check_update(manual=False)
 
     # -- actions ----------------------------------------------------------------
     def _build_actions(self) -> None:
@@ -204,6 +214,7 @@ class MainWindow(Adw.ApplicationWindow):
             ("send-discord", self.send_to_discord),
             ("preferences", self.show_preferences),
             ("about", self.show_about),
+            ("check-update", self.check_update),
             ("open-entry", self.open_current),
             ("copy-link", self.copy_link),
             ("send-entry", self.send_current_entry),
@@ -260,6 +271,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(t("refresh"), "win.refresh")
         menu.append(t("preferences"), "win.preferences")
+        menu.append(t("check_updates"), "win.check-update")
         menu.append(t("about"), "win.about")
         menu.append(t("quit"), "app.quit")
         header.pack_start(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
@@ -754,6 +766,34 @@ class MainWindow(Adw.ApplicationWindow):
             GLib.idle_add(self.toast, t("sent_n", n=len(items)) if ok else t("send_failed"))
 
         threading.Thread(target=work, daemon=True).start()
+
+    # -- updates ---------------------------------------------------------------------------
+    def check_update(self, *args, manual: bool = True) -> None:
+        # Called from the menu action (args = action, parameter) or at startup.
+        manual = manual and bool(args)
+
+        def work() -> None:
+            try:
+                release = update.check_for_update()
+            except Exception as exc:
+                if manual:
+                    GLib.idle_add(self.toast, t("update_fail", info=str(exc)[:120]))
+                return
+            if release is not None:
+                GLib.idle_add(self._offer_update, release)
+            elif manual:
+                GLib.idle_add(self.toast, t("update_none", version=__version__))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _offer_update(self, release: update.Release) -> bool:
+        toast = Adw.Toast.new(t("update_available", version=release.version))
+        toast.set_button_label(t("update_download"))
+        toast.set_timeout(0)   # stays until dismissed
+        toast.connect("button-clicked",
+                      lambda *_: Gio.AppInfo.launch_default_for_uri(release.url, None))
+        self.toasts.add_toast(toast)
+        return False
 
     # -- misc ------------------------------------------------------------------------------
     def toast(self, message: str) -> bool:

@@ -66,6 +66,17 @@ older libadwaita and are not supported.
 
 Running `./install.sh` again updates an existing installation.
 
+### Updates
+
+The app looks for a newer release on GitHub when it starts (a toast with a
+**Download** button appears) and from the menu, **Check for updates**. It never
+downloads or installs anything by itself. The startup check can be turned off
+in **Preferences**. From a terminal:
+
+```bash
+wt-skunkworks --check-update    # exit status 0: up to date, 10: update available, 1: check failed
+```
+
 ### Manual install
 
 Install the dependencies yourself:
