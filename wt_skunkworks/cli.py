@@ -3,15 +3,17 @@
     wt-skunkworks                 open the GUI
     wt-skunkworks --post          post new entries to Discord (cron friendly)
     wt-skunkworks --post --dry-run
+    wt-skunkworks --version | --check-update
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
-from . import config, core
+from . import __version__, config, core, updates
 
 
 def run_post(args: argparse.Namespace) -> int:
@@ -63,9 +65,25 @@ def run_post(args: argparse.Namespace) -> int:
     return 1
 
 
+def run_check_update() -> int:
+    try:
+        res = updates.check_for_update()
+    except RuntimeError as exc:
+        print(f"Update check failed: {exc}", file=sys.stderr)
+        return 1
+    if res["newer"]:
+        print(f"New version available: {res['latest']} (installed: {res['current']})\n{res['url']}")
+    else:
+        print(f"Up to date ({res['current']}).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wt-skunkworks",
                                      description="War Thunder suggestion feeds: GUI and Discord poster")
+    parser.add_argument("--version", action="version", version=f"wt-skunkworks {__version__}")
+    parser.add_argument("--check-update", action="store_true",
+                        help="check GitHub for a newer release and exit (only runs on request)")
     parser.add_argument("--post", action="store_true",
                         help="post new entries to Discord instead of opening the GUI")
     parser.add_argument("--dry-run", action="store_true",
@@ -76,6 +94,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="with --post: forget seen topics (repost everything)")
     parser.add_argument("--state-file", help="path of the seen-topics JSON file")
     args = parser.parse_args(argv)
+
+    if args.check_update:
+        return run_check_update()
 
     if args.post or args.dry_run or args.reset:
         return run_post(args)

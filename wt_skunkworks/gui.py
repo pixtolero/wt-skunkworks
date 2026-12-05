@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
-from . import __version__, config, core  # noqa: E402
+from . import __version__, config, core, updates  # noqa: E402
 from .i18n import LANGUAGES, set_language, t  # noqa: E402
 
 APP_ID = "io.github.pixtolero.WTSkunkWorks"
@@ -203,6 +203,7 @@ class MainWindow(Adw.ApplicationWindow):
             ("refresh", self.refresh),
             ("send-discord", self.send_to_discord),
             ("preferences", self.show_preferences),
+            ("check-update", self.check_update),
             ("about", self.show_about),
             ("open-entry", self.open_current),
             ("copy-link", self.copy_link),
@@ -260,6 +261,7 @@ class MainWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(t("refresh"), "win.refresh")
         menu.append(t("preferences"), "win.preferences")
+        menu.append(t("check_update"), "win.check-update")
         menu.append(t("about"), "win.about")
         menu.append(t("quit"), "app.quit")
         header.pack_start(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
@@ -758,6 +760,31 @@ class MainWindow(Adw.ApplicationWindow):
     # -- misc ------------------------------------------------------------------------------
     def toast(self, message: str) -> bool:
         self.toasts.add_toast(Adw.Toast.new(message))
+        return False
+
+    def check_update(self, *_args) -> None:
+        """Ask GitHub for the latest release (on request only) and report with a toast."""
+        self.toast(t("update_checking"))
+
+        def work() -> None:
+            try:
+                res = updates.check_for_update()
+            except RuntimeError as exc:
+                GLib.idle_add(self.toast, t("update_failed", e=exc))
+            else:
+                GLib.idle_add(self._show_update_result, res)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_update_result(self, res: dict) -> bool:
+        if not res["newer"]:
+            return self.toast(t("update_none", v=res["current"]))
+        toast = Adw.Toast.new(t("update_available", v=res["latest"]))
+        toast.set_timeout(0)
+        toast.set_button_label(t("update_download"))
+        toast.connect("button-clicked",
+                      lambda *_: Gio.AppInfo.launch_default_for_uri(res["url"], None))
+        self.toasts.add_toast(toast)
         return False
 
     def show_preferences(self, *_args) -> None:

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,7 +20,13 @@ jobs:
           python-version: "3.12"
 
       - name: Compile the Python code
-        run: python -m compileall -q wt_skunkworks wt_suggestions_feed.py
+        run: python -m compileall -q wt_skunkworks wt_suggestions_feed.py scripts
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Version and changelog consistency
+        run: python scripts/release.py check
 
       - name: Check the installer
         run: |

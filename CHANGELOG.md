@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Update check: `--check-update` on the command line and a "Check for
+  updates" entry in the main menu (asks GitHub for the latest release on
+  request only; nothing is sent automatically).
+- `--version` flag; `install.sh` prints the installed version.
+- `scripts/release.py` (`version`, `check`, `notes`, `prepare X.Y.Z`) and unit
+  tests; CI and Release workflows run them.
+- The CI and Release workflows can be started by hand from the Actions tab
+  (`workflow_dispatch`; the Release workflow asks for an existing tag).
+
+### Changed
+
+- The release workflow also checks that the tagged commit is on `main` and
+  runs the tests; the User-Agent now carries the real version.
+
 ## [0.1.0] - 2026-12-04
 
 First public version.

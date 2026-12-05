@@ -362,6 +362,17 @@ _EXTRA4 = {
 for _code, _extra in _EXTRA4.items():
     STRINGS[_code].update(_extra)
 
+_EXTRA5 = {
+    "en": {"check_update": "Check for updates", "update_checking": "Checking for updates…", "update_none": "You are up to date ({v})", "update_available": "New version available: {v}", "update_download": "Download", "update_failed": "Update check failed: {e}"},
+    "fr": {"check_update": "Rechercher une mise à jour", "update_checking": "Recherche de mise à jour…", "update_none": "Vous avez la dernière version ({v})", "update_available": "Nouvelle version disponible : {v}", "update_download": "Télécharger", "update_failed": "Vérification impossible : {e}"},
+    "ru": {"check_update": "Проверить обновления", "update_checking": "Проверка обновлений…", "update_none": "У вас последняя версия ({v})", "update_available": "Доступна новая версия: {v}", "update_download": "Скачать", "update_failed": "Не удалось проверить: {e}"},
+    "es": {"check_update": "Buscar actualizaciones", "update_checking": "Buscando actualizaciones…", "update_none": "Tienes la última versión ({v})", "update_available": "Nueva versión disponible: {v}", "update_download": "Descargar", "update_failed": "Error al comprobar: {e}"},
+    "de": {"check_update": "Nach Updates suchen", "update_checking": "Suche nach Updates …", "update_none": "Sie haben die neueste Version ({v})", "update_available": "Neue Version verfügbar: {v}", "update_download": "Herunterladen", "update_failed": "Update-Prüfung fehlgeschlagen: {e}"},
+    "it": {"check_update": "Cerca aggiornamenti", "update_checking": "Ricerca di aggiornamenti…", "update_none": "Sei aggiornato ({v})", "update_available": "Nuova versione disponibile: {v}", "update_download": "Scarica", "update_failed": "Controllo non riuscito: {e}"},
+}
+for _code, _extra in _EXTRA5.items():
+    STRINGS[_code].update(_extra)
+
 _current = "en"
 
 

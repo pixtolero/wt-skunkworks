@@ -1,10 +1,20 @@
 name: Release
 
 # Push a tag such as v0.2.0 to publish a GitHub Release (see RELEASING.md).
+# It can also be run by hand from the Actions tab, giving an existing tag.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to release (e.g. v0.2.0)"
+        required: true
+        type: string
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write   # create the release and upload its files
@@ -14,14 +24,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Check that the tagged commit is on main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main
+
       - name: Check that the tag matches the version in the code
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${TAG#v}"
           pkg=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' wt_skunkworks/__init__.py)
           proj=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
           echo "tag=$tag  wt_skunkworks=$pkg  pyproject=$proj"
@@ -32,7 +50,7 @@ jobs:
 
       - name: Extract the changelog entry of this version
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           awk -v v="$version" '
             index($0, "## [" v "]") == 1 { found = 1; next }
             found && /^## \[/ { exit }
@@ -45,18 +63,20 @@ jobs:
           fi
           cat changelog-section.md
 
-      - name: Check the code
+      - name: Check the code and run the tests
         run: |
-          python -m compileall -q wt_skunkworks wt_suggestions_feed.py
+          python -m compileall -q wt_skunkworks wt_suggestions_feed.py scripts
           bash -n install.sh
+          python scripts/release.py check --tag "$TAG"
+          python -m unittest discover -s tests -v
 
       - name: Build the files
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           python -m pip install --upgrade build
           python -m build   # wheel and sdist in dist/
           git archive --format=tar.gz --prefix="wt-skunkworks-${version}/" \
-            -o "dist/wt-skunkworks-${version}.tar.gz" "$GITHUB_REF_NAME"
+            -o "dist/wt-skunkworks-${version}.tar.gz" HEAD
           (cd dist && sha256sum -- * > SHA256SUMS)
           ls -l dist
 
@@ -64,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           {
             cat changelog-section.md
             printf '\n### Install (Linux)\n\n'
@@ -75,6 +95,6 @@ jobs:
           flags=""
           case "$version" in *-*) flags="--prerelease" ;; esac
           # shellcheck disable=SC2086
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          gh release create "$TAG" dist/* \
             --title "WT SkunkWorks ${version}" \
             --notes-file notes.md $flags

@@ -13,7 +13,9 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-USER_AGENT = "WTSkunkWorks/0.1"
+from . import __version__
+
+USER_AGENT = f"WTSkunkWorks/{__version__}"
 BOT_USERNAME = "WT-SkunkWorks"
 
 # Discord limits

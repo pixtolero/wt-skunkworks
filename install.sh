@@ -223,7 +223,8 @@ chmod 644 "$DESKTOP_FILE"
 refresh_caches
 
 echo
-echo "WT-SkunkWorks is installed."
+VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC_DIR/wt_skunkworks/__init__.py" | head -n 1)"
+echo "WT-SkunkWorks ${VERSION:-} is installed."
 echo "  Launch it from your applications menu, or run: $LAUNCHER"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;

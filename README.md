@@ -127,6 +127,10 @@ directory. Already-posted topics are tracked in
 `wt_suggestions_feed.py` is kept as a drop-in replacement for the former
 script (it keeps using `suggestions_seen.json` next to it if present).
 
+## Updates
+
+Releases are listed on the [Releases page](https://github.com/pixtolero/wt-skunkworks/releases) and follow [Semantic Versioning](https://semver.org/) (see [CHANGELOG.md](CHANGELOG.md)). Check your version with `wt-skunkworks --version`. To look for a newer one, use **Check for updates** in the main menu or `wt-skunkworks --check-update`. The check only runs when you ask for it and contacts `api.github.com`. Maintainers: see [RELEASING.md](RELEASING.md).
+
 ## Disclaimer
 
 Unofficial fan project, not affiliated with or endorsed by Gaijin
