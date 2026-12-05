@@ -22,6 +22,16 @@ All notable changes to this project are documented here. The format follows
 - The release workflow also checks that the tagged commit is on `main` and
   runs the tests; the User-Agent now carries the real version.
 
+### Fixed
+
+- Entries could be posted to Discord twice. When one message of a batch failed,
+  the messages already accepted were sent again on the next run: each accepted
+  message is now recorded at once, so only the failed ones are retried. The
+  GUI and a cron job (or two runs) can no longer post the same entry at the
+  same time (the state file is locked), the same topic found in two feeds goes
+  out once, the state file is written atomically, and "Send this entry" refuses
+  an entry that was already sent (and a double click).
+
 ## [0.1.0] - 2026-12-04
 
 First public version.

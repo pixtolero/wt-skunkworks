@@ -21,10 +21,9 @@ def run_post(args: argparse.Namespace) -> int:
     state_file = Path(args.state_file) if args.state_file else config.state_path()
     limit = args.limit or settings.discord_limit
 
-    state = core.load_state(state_file)
     if args.reset:
-        state = {"seen": {}}
-        core.save_state(state_file, state)
+        with core.state_lock(state_file):
+            core.save_state(state_file, {"seen": {}})
         print("[INFO] State reset.")
 
     webhook = config.resolve_webhook(settings)
@@ -41,27 +40,38 @@ def run_post(args: argparse.Namespace) -> int:
         except Exception as exc:
             print(f"[ERROR] Failed to fetch {feed.url}: {exc}")
 
-    items, ids = core.new_items(entries_by_feed, state, limit)
-    if not items:
-        print("[INFO] Nothing new to post.")
-        return 0
+    # The state is read, used and saved under one lock: the GUI or another run must
+    # not post the same entries in between.
+    with core.state_lock(state_file):
+        state = core.load_state(state_file)
+        items, _ids = core.new_items(entries_by_feed, state, limit)
+        if not items:
+            print("[INFO] Nothing new to post.")
+            return 0
 
-    if args.dry_run:
-        for i, msg in enumerate(core.build_messages(items), 1):
-            batch = msg["embeds"]
-            size = sum(core.embed_size(e) for e in batch)
-            print(f"--- Message {i}: {len(batch)} embed(s), ~{size} chars ---")
-            for emb in batch:
-                print(json.dumps(emb, indent=2, ensure_ascii=False))
-            if "components" in msg:
-                print("[button] " + json.dumps(msg["components"], indent=2, ensure_ascii=False))
-        return 0
+        if args.dry_run:
+            for i, msg in enumerate(core.build_messages(items), 1):
+                batch = msg["embeds"]
+                size = sum(core.embed_size(e) for e in batch)
+                print(f"--- Message {i}: {len(batch)} embed(s), ~{size} chars ---")
+                for emb in batch:
+                    print(json.dumps(emb, indent=2, ensure_ascii=False))
+                if "components" in msg:
+                    print("[button] " + json.dumps(msg["components"], indent=2, ensure_ascii=False))
+            return 0
 
-    if core.post_to_discord(webhook, items):
-        core.mark_seen(state, ids)
-        core.save_state(state_file, state)
+        sent: list[str] = []
+
+        def record(ids: list[str]) -> None:   # saved after every accepted message
+            sent.extend(ids)
+            core.mark_seen(state, ids)
+            core.save_state(state_file, state)
+
+        ok = core.post_to_discord(webhook, items, on_sent=record)
+    if ok:
         print(f"[OK] Posted {len(items)} embed(s) to Discord.")
         return 0
+    print(f"[ERROR] {len(sent)} of {len(items)} embed(s) posted; the others will be retried next run.")
     return 1
 
 

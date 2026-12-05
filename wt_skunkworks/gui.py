@@ -182,6 +182,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.current = 0
         self.current_entry: tuple[core.Entry, core.Feed] | None = None
         self.refreshing = False
+        self._sending: set[str] = set()   # entries being sent to Discord right now
         self._populating = False
         self._state_lock = threading.Lock()
         self.nav_counts: dict[str, Gtk.Label] = {}
@@ -670,21 +671,36 @@ class MainWindow(Adw.ApplicationWindow):
             self.toast(t("webhook_missing"))
             return
         entry, feed = self.current_entry
+        if entry.id in self._sending:     # a second click while the first one is in flight
+            return
+        self._sending.add(entry.id)
         vote_url = entry.link if (feed.vote_button and entry.link.startswith("http")) else None
-        item = {"embed": core.build_embed(entry, feed), "vote_url": vote_url}
+        item = {"id": entry.id, "embed": core.build_embed(entry, feed), "vote_url": vote_url}
 
         def work() -> None:
-            if core.post_to_discord(webhook, [item], log=lambda _m: None):
+            message = t("send_failed")
+            try:
                 with self._state_lock:
                     path = config.state_path()
-                    state = core.load_state(path)
-                    core.mark_seen(state, [entry.id])
-                    core.save_state(path, state)
-                GLib.idle_add(self.toast, t("sent_one"))
-            else:
-                GLib.idle_add(self.toast, t("send_failed"))
+                    with core.state_lock(path):
+                        state = core.load_state(path)
+                        if entry.id in state["seen"]:   # sent before, by the app or a cron job
+                            message = t("already_sent")
+                        else:
+                            def record(ids: list[str]) -> None:
+                                core.mark_seen(state, ids)
+                                core.save_state(path, state)
+                            ok = core.post_to_discord(webhook, [item], log=lambda _m: None,
+                                                      on_sent=record)
+                            message = t("sent_one") if ok else t("send_failed")
+            finally:
+                GLib.idle_add(self._done_sending, entry.id, message)
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _done_sending(self, entry_id: str, message: str) -> bool:
+        self._sending.discard(entry_id)
+        return self.toast(message)
 
     # -- refresh -----------------------------------------------------------------------
     def _initial_refresh(self) -> bool:
@@ -744,15 +760,17 @@ class MainWindow(Adw.ApplicationWindow):
         def work() -> None:
             with self._state_lock:
                 path = config.state_path()
-                state = core.load_state(path)
-                items, ids = core.new_items(entries, state, limit)
-                if not items:
-                    GLib.idle_add(self.toast, t("nothing_new"))
-                    return
-                ok = core.post_to_discord(webhook, items, log=lambda _m: None)
-                if ok:
-                    core.mark_seen(state, ids)
-                    core.save_state(path, state)
+                with core.state_lock(path):
+                    state = core.load_state(path)
+                    items, _ids = core.new_items(entries, state, limit)
+                    if not items:
+                        GLib.idle_add(self.toast, t("nothing_new"))
+                        return
+
+                    def record(ids: list[str]) -> None:   # saved after every accepted message
+                        core.mark_seen(state, ids)
+                        core.save_state(path, state)
+                    ok = core.post_to_discord(webhook, items, log=lambda _m: None, on_sent=record)
             GLib.idle_add(self.toast, t("sent_n", n=len(items)) if ok else t("send_failed"))
 
         threading.Thread(target=work, daemon=True).start()
