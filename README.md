@@ -104,6 +104,26 @@ PyGObject). The menu entry is `data/io.github.pixtolero.WTSkunkWorks.desktop`
 and the icons are in `data/icons/hicolor`: copy them to
 `~/.local/share/applications/` and `~/.local/share/icons/hicolor/`.
 
+## System tray and background mode
+
+In **Preferences → Background**:
+
+- **Keep running in the system tray** shows a monochrome icon in the tray.
+  Closing the window then only hides it. A click on the icon shows or hides the
+  window; its menu has Show window, Refresh, Check for updates, Preferences and
+  Quit. The window refreshes itself when it comes back after more than ten
+  minutes.
+- **Start at login** adds an autostart entry
+  (`~/.config/autostart/io.github.pixtolero.WTSkunkWorks.desktop`) that starts
+  the app with `--background`: hidden in the tray when the option above is on,
+  as a normal window otherwise.
+
+The icon uses the StatusNotifierItem protocol, which KDE Plasma, Xfce,
+Cinnamon, MATE, LXQt and Budgie support. **GNOME** needs the
+[AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/)
+extension. Without any tray the app behaves as before: closing the window quits
+it, and `--background` opens the window.
+
 ## Full post and polls
 
 When you select an entry, the app loads the topic's JSON from the forum

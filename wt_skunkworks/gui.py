@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -16,7 +17,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
-from . import __version__, config, core, update  # noqa: E402
+from . import __version__, autostart, config, core, update  # noqa: E402
+from .tray import Tray, TrayItem  # noqa: E402
 from .i18n import LANGUAGES, set_language, t  # noqa: E402
 
 APP_ID = "io.github.pixtolero.WTSkunkWorks"
@@ -129,7 +131,29 @@ class PreferencesWindow(Adw.PreferencesWindow):
         self.updates_row.connect("notify::active", self._on_updates_changed)
         general.add(self.updates_row)
 
+        # --- Background ------------------------------------------------------
+        background = Adw.PreferencesGroup(title=t("prefs_background"))
+        page.add(background)
+
+        self.tray_row = Adw.SwitchRow(title=t("pref_tray"), subtitle=t("pref_tray_desc"))
+        self.tray_row.set_active(settings.run_in_background)
+        self.tray_row.connect("notify::active", self._on_tray_changed)
+        background.add(self.tray_row)
+
+        self._autostart = autostart.is_enabled()
+        self._autostart_initial = self._autostart
+        self.autostart_row = Adw.SwitchRow(title=t("pref_autostart"), subtitle=t("pref_autostart_desc"))
+        self.autostart_row.set_active(self._autostart)
+        self.autostart_row.connect("notify::active", self._on_autostart_changed)
+        background.add(self.autostart_row)
+
         self.connect("close-request", self._on_close)
+
+    def _on_tray_changed(self, row, _pspec) -> None:
+        self.settings.run_in_background = row.get_active()
+
+    def _on_autostart_changed(self, row, _pspec) -> None:
+        self._autostart = row.get_active()
 
     def _on_updates_changed(self, row, _pspec) -> None:
         self.settings.check_updates = row.get_active()
@@ -169,6 +193,14 @@ class PreferencesWindow(Adw.PreferencesWindow):
 
     def _on_close(self, _win) -> bool:
         config.save_settings(self.settings)
+        if self._autostart != self._autostart_initial:
+            try:
+                autostart.set_enabled(self._autostart)
+            except OSError as exc:
+                self.parent_window.toast(t("autostart_fail", info=str(exc)[:120]))
+        app = self.parent_window.get_application()
+        if app is not None:
+            app.apply_settings()
         if self.settings.language != self._initial_language:
             self.parent_window.toast(t("restart_needed"))
         return False
@@ -190,6 +222,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.current = 0
         self.current_entry: tuple[core.Entry, core.Feed] | None = None
         self.refreshing = False
+        self.last_refresh = 0.0       # time.monotonic() of the last finished refresh
         self._populating = False
         self._state_lock = threading.Lock()
         self.nav_counts: dict[str, Gtk.Label] = {}
@@ -201,6 +234,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self._build_actions()
         self._build_ui()
+        self.connect("close-request", self._on_close_request)
         self.search_bar.set_key_capture_widget(self)
         self.set_feed(0)
         GLib.idle_add(self._initial_refresh)
@@ -724,6 +758,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_refreshed(self, results, errors) -> bool:
         self.refreshing = False
+        self.last_refresh = time.monotonic()
         self.refresh_btn.set_sensitive(True)
         for key, fresh in results.items():
             loaded = {e.id: e for e in self.entries.get(key, []) if e.detail_loaded}
@@ -767,10 +802,19 @@ class MainWindow(Adw.ApplicationWindow):
 
         threading.Thread(target=work, daemon=True).start()
 
+    # -- background mode ------------------------------------------------------------------
+    def _on_close_request(self, _win) -> bool:
+        app = self.get_application()
+        return bool(app and app.hide_to_tray())   # True: the window is only hidden
+
+    def refresh_if_stale(self, max_age: float = 600.0) -> None:
+        """Refresh when the window comes back after a long time in the tray."""
+        if time.monotonic() - self.last_refresh > max_age:
+            self.refresh()
+
     # -- updates ---------------------------------------------------------------------------
     def check_update(self, *args, manual: bool = True) -> None:
-        # Called from the menu action (args = action, parameter) or at startup.
-        manual = manual and bool(args)
+        # Called by the menu action (extra args: action, parameter), the tray, or silently at startup.
 
         def work() -> None:
             try:
@@ -854,10 +898,13 @@ class MainWindow(Adw.ApplicationWindow):
 
 
 class BulletinApp(Adw.Application):
-    def __init__(self, settings: config.Settings):
+    def __init__(self, settings: config.Settings, background: bool = False):
         super().__init__(application_id=APP_ID)
         self.settings = settings
         self.window: MainWindow | None = None
+        self.tray: Tray | None = None
+        self._start_hidden = background   # --background: open in the tray, not as a window
+        self._held = False
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -884,13 +931,112 @@ class BulletinApp(Adw.Application):
         Gtk.Window.set_default_icon_name(APP_ID)
 
     def do_activate(self) -> None:
-        if self.window is None:
+        first = self.window is None
+        if first:
             self.window = MainWindow(self, self.settings)
+            self._sync_tray()
+            if self._start_hidden and self.tray is not None:
+                self._start_hidden = False
+                self._hold()
+                # The panel may start after us at login: give the tray a few seconds.
+                self._wait_for_tray(10)
+                return
+        self.show_window()
+
+    # -- background mode: tray icon, hiding instead of quitting ---------------------------
+    def background_active(self) -> bool:
+        return bool(self.settings.run_in_background and self.tray is not None and self.tray.available)
+
+    def _hold(self) -> None:
+        if not self._held:
+            self._held = True
+            self.hold()
+
+    def _release(self) -> None:
+        if self._held:
+            self._held = False
+            self.release()
+
+    def _sync_tray(self) -> None:
+        """Create or remove the tray icon to match the settings."""
+        if self.settings.run_in_background and self.tray is None:
+            icons = Path(__file__).resolve().parent.parent / "data" / "icons"
+            tray = Tray(
+                app_id=APP_ID, title="WT SkunkWorks", icon_name=APP_ID + "-symbolic",
+                icon_theme_path=str(icons) if icons.is_dir() else "",
+                items=[
+                    TrayItem(t("tray_show"), self.show_window),
+                    TrayItem(t("refresh"), lambda: self.window and self.window.refresh()),
+                    TrayItem(t("check_updates"), self._tray_check_update),
+                    TrayItem(t("preferences"), self._tray_preferences),
+                    TrayItem(),
+                    TrayItem(t("quit"), self.quit),
+                ],
+                on_activate=self.toggle_window,
+                on_availability_changed=self._tray_availability,
+            )
+            self.tray = tray if tray.start() else None
+        elif not self.settings.run_in_background and self.tray is not None:
+            self.tray.stop()
+            self.tray = None
+            self._release()
+            self.show_window()   # never leave the app without any visible window
+
+    def apply_settings(self) -> None:
+        """Called when the preferences are closed."""
+        self._sync_tray()
+
+    def _wait_for_tray(self, attempts: int) -> None:
+        def check() -> bool:
+            if self.tray is not None and self.tray.available:
+                return False                      # stay hidden in the tray
+            if attempts <= 1 or self.tray is None:
+                self.show_window()                # no tray after all: show the window
+                return False
+            self._wait_for_tray(attempts - 1)
+            return False
+        GLib.timeout_add_seconds(1, check)
+
+    def _tray_availability(self, available: bool) -> None:
+        # The tray host went away while the window is hidden: bring the window back.
+        if not available and self.window is not None and not self.window.get_visible():
+            self.show_window()
+
+    def hide_to_tray(self) -> bool:
+        """Close request of the window: hide it when the tray can bring it back."""
+        if not self.background_active() or self.window is None:
+            return False
+        self._hold()
+        self.window.set_visible(False)
+        return True
+
+    def show_window(self, *_args) -> None:
+        if self.window is None:
+            return
+        self._release()
         self.window.present()
+        self.window.refresh_if_stale()
+
+    def toggle_window(self) -> None:
+        if self.window is not None and self.window.get_visible() and self.window.is_active() \
+                and self.background_active():
+            self.hide_to_tray()
+        else:
+            self.show_window()
+
+    def _tray_check_update(self) -> None:
+        self.show_window()
+        if self.window is not None:
+            self.window.check_update()
+
+    def _tray_preferences(self) -> None:
+        self.show_window()
+        if self.window is not None:
+            self.window.show_preferences()
 
 
-def run() -> int:
+def run(background: bool = False) -> int:
     settings = config.load_settings()
     set_language(settings.language)
     # Pass only argv[0]: our own CLI flags must not reach GApplication.
-    return BulletinApp(settings).run(sys.argv[:1])
+    return BulletinApp(settings, background).run(sys.argv[:1])

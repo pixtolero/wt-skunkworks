@@ -4,6 +4,7 @@
     wt-skunkworks --post          post new entries to Discord (cron friendly)
     wt-skunkworks --post --dry-run
     wt-skunkworks --check-update  look for a newer release
+    wt-skunkworks --background    open hidden in the system tray (see Preferences)
 """
 
 from __future__ import annotations
@@ -89,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="max new entries per feed per run (default: from settings, 5)")
     parser.add_argument("--reset", action="store_true",
                         help="with --post: forget seen topics (repost everything)")
+    parser.add_argument("--background", action="store_true",
+                        help="start hidden in the system tray when it is available and enabled in the preferences")
     parser.add_argument("--check-update", action="store_true",
                         help="check whether a newer release is published (exit status 10 if so)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -107,4 +110,4 @@ def main(argv: list[str] | None = None) -> int:
               "Install PyGObject, GTK 4 and libadwaita (see README), "
               "or use --post for the Discord mode.")
         return 1
-    return run()
+    return run(background=args.background)
