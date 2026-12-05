@@ -345,6 +345,17 @@ _EXTRA3 = {
 for _code, _extra in _EXTRA3.items():
     STRINGS[_code].update(_extra)
 
+_EXTRA3B = {
+    "en": {"already_sent": "Already sent to Discord"},
+    "fr": {"already_sent": "Déjà envoyé sur Discord"},
+    "ru": {"already_sent": "Уже отправлено в Discord"},
+    "es": {"already_sent": "Ya enviado a Discord"},
+    "de": {"already_sent": "Bereits an Discord gesendet"},
+    "it": {"already_sent": "Già inviato su Discord"},
+}
+for _code, _extra in _EXTRA3B.items():
+    STRINGS[_code].update(_extra)
+
 _EXTRA4 = {
     "en": {"about_forum": "War Thunder suggestions forum", "about_legal_title": "Disclaimer",
            "about_disclaimer": "Unofficial fan project, not affiliated with or endorsed by Gaijin Entertainment or Lockheed Martin. War Thunder and Skunk Works are the property of their respective owners."},
