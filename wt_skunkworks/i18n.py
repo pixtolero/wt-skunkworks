@@ -362,6 +362,41 @@ _EXTRA4 = {
 for _code, _extra in _EXTRA4.items():
     STRINGS[_code].update(_extra)
 
+_EXTRA5 = {
+    "en": {"check_updates": "Check for updates", "update_available": "Version {version} is available",
+           "update_download": "Download", "update_none": "You have the latest version ({version})",
+           "update_fail": "Could not check for updates: {info}",
+           "pref_updates": "Check for updates at startup",
+           "pref_updates_desc": "Asks GitHub for the latest release when the app starts"},
+    "fr": {"check_updates": "Rechercher des mises à jour", "update_available": "La version {version} est disponible",
+           "update_download": "Télécharger", "update_none": "Vous avez la dernière version ({version})",
+           "update_fail": "Impossible de rechercher les mises à jour : {info}",
+           "pref_updates": "Rechercher les mises à jour au démarrage",
+           "pref_updates_desc": "Interroge GitHub pour connaître la dernière version au lancement de l'application"},
+    "ru": {"check_updates": "Проверить обновления", "update_available": "Доступна версия {version}",
+           "update_download": "Скачать", "update_none": "У вас последняя версия ({version})",
+           "update_fail": "Не удалось проверить обновления: {info}",
+           "pref_updates": "Проверять обновления при запуске",
+           "pref_updates_desc": "При запуске запрашивает у GitHub последний релиз"},
+    "es": {"check_updates": "Buscar actualizaciones", "update_available": "La versión {version} está disponible",
+           "update_download": "Descargar", "update_none": "Tienes la última versión ({version})",
+           "update_fail": "No se pudo buscar actualizaciones: {info}",
+           "pref_updates": "Buscar actualizaciones al iniciar",
+           "pref_updates_desc": "Consulta a GitHub la última versión al iniciar la aplicación"},
+    "de": {"check_updates": "Nach Updates suchen", "update_available": "Version {version} ist verfügbar",
+           "update_download": "Herunterladen", "update_none": "Sie haben die neueste Version ({version})",
+           "update_fail": "Update-Suche fehlgeschlagen: {info}",
+           "pref_updates": "Beim Start nach Updates suchen",
+           "pref_updates_desc": "Fragt beim Start der App bei GitHub nach der neuesten Version"},
+    "it": {"check_updates": "Cerca aggiornamenti", "update_available": "È disponibile la versione {version}",
+           "update_download": "Scarica", "update_none": "Hai l'ultima versione ({version})",
+           "update_fail": "Impossibile cercare aggiornamenti: {info}",
+           "pref_updates": "Cerca aggiornamenti all'avvio",
+           "pref_updates_desc": "Chiede a GitHub l'ultima versione all'avvio dell'app"},
+}
+for _code, _extra in _EXTRA5.items():
+    STRINGS[_code].update(_extra)
+
 _current = "en"
 
 

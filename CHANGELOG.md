@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Update check: looks for a newer GitHub release at startup (can be disabled in
+  Preferences) and from the menu ("Check for updates"); `--check-update` and
+  `--version` on the command line.
+
 ## [0.1.0] - 2026-12-04
 
 First public version.
