@@ -397,6 +397,41 @@ _EXTRA5 = {
 for _code, _extra in _EXTRA5.items():
     STRINGS[_code].update(_extra)
 
+_EXTRA6 = {
+    "en": {"prefs_background": "Background", "pref_tray": "Keep running in the system tray",
+           "pref_tray_desc": "Closing the window hides it; use the tray icon to bring it back or quit. Needs a system tray (GNOME: AppIndicator extension).",
+           "pref_autostart": "Start at login",
+           "pref_autostart_desc": "Opens hidden in the tray when the option above is on, otherwise as a window",
+           "tray_show": "Show window", "autostart_fail": "Could not change the startup entry: {info}"},
+    "fr": {"prefs_background": "Arrière-plan", "pref_tray": "Rester actif dans la zone de notification",
+           "pref_tray_desc": "Fermer la fenêtre la masque ; l'icône permet de la rouvrir ou de quitter. Nécessite une zone de notification (GNOME : extension AppIndicator).",
+           "pref_autostart": "Lancer au démarrage de la session",
+           "pref_autostart_desc": "S'ouvre masquée dans la zone de notification si l'option ci-dessus est activée, sinon dans une fenêtre",
+           "tray_show": "Afficher la fenêtre", "autostart_fail": "Impossible de modifier le lancement au démarrage : {info}"},
+    "ru": {"prefs_background": "Фоновый режим", "pref_tray": "Работать в системном трее",
+           "pref_tray_desc": "Закрытие окна скрывает его; значок в трее позволяет открыть окно или выйти. Нужен системный трей (GNOME: расширение AppIndicator).",
+           "pref_autostart": "Запускать при входе в систему",
+           "pref_autostart_desc": "Запускается скрытым в трее, если включена опция выше, иначе в окне",
+           "tray_show": "Показать окно", "autostart_fail": "Не удалось изменить автозапуск: {info}"},
+    "es": {"prefs_background": "Segundo plano", "pref_tray": "Seguir ejecutándose en la bandeja del sistema",
+           "pref_tray_desc": "Cerrar la ventana la oculta; el icono permite volver a abrirla o salir. Requiere una bandeja del sistema (GNOME: extensión AppIndicator).",
+           "pref_autostart": "Iniciar al arrancar la sesión",
+           "pref_autostart_desc": "Se abre oculta en la bandeja si la opción anterior está activada; si no, en una ventana",
+           "tray_show": "Mostrar ventana", "autostart_fail": "No se pudo cambiar el inicio automático: {info}"},
+    "de": {"prefs_background": "Hintergrund", "pref_tray": "Im Systemabschnitt der Leiste weiterlaufen",
+           "pref_tray_desc": "Das Schließen des Fensters blendet es nur aus; über das Symbol öffnen Sie es wieder oder beenden die App. Benötigt einen Systemabschnitt (GNOME: AppIndicator-Erweiterung).",
+           "pref_autostart": "Bei der Anmeldung starten",
+           "pref_autostart_desc": "Startet ausgeblendet im Systemabschnitt, wenn die Option oben aktiv ist, sonst als Fenster",
+           "tray_show": "Fenster anzeigen", "autostart_fail": "Autostart konnte nicht geändert werden: {info}"},
+    "it": {"prefs_background": "Sfondo", "pref_tray": "Resta in esecuzione nell'area di notifica",
+           "pref_tray_desc": "Chiudere la finestra la nasconde; l'icona permette di riaprirla o di uscire. Richiede un'area di notifica (GNOME: estensione AppIndicator).",
+           "pref_autostart": "Avvia all'accesso",
+           "pref_autostart_desc": "Si apre nascosta nell'area di notifica se l'opzione sopra è attiva, altrimenti in una finestra",
+           "tray_show": "Mostra finestra", "autostart_fail": "Impossibile modificare l'avvio automatico: {info}"},
+}
+for _code, _extra in _EXTRA6.items():
+    STRINGS[_code].update(_extra)
+
 _current = "en"
 
 

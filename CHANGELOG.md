@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- System tray icon (monochrome version of the app icon) with a menu, an
+  option to keep running in the background when the window is closed and an
+  option to start at login (hidden in the tray), both in Preferences;
+  `--background` on the command line.
 - Update check: looks for a newer GitHub release at startup (can be disabled in
   Preferences) and from the menu ("Check for updates"); `--check-update` and
   `--version` on the command line.
