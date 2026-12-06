@@ -131,6 +131,7 @@ class Tray:
         self.on_activate = on_activate
         self.on_availability_changed = on_availability_changed
         self.available = False        # a StatusNotifier host is listening
+        self.tooltip = ""             # second line of the hover tooltip
         self._conn: Optional[Gio.DBusConnection] = None
         self._service = ""
         self._reg_ids: list[int] = []
@@ -240,6 +241,18 @@ class Tray:
             if self.on_availability_changed:
                 self.on_availability_changed(value)
 
+    def set_tooltip(self, text: str) -> None:
+        """Change the hover tooltip (e.g. the number of unread entries)."""
+        if text == self.tooltip:
+            return
+        self.tooltip = text
+        if self._conn is not None:
+            try:
+                self._conn.emit_signal(None, ITEM_PATH, "org.kde.StatusNotifierItem",
+                                       "NewToolTip", None)
+            except GLib.Error:
+                pass
+
     # -- StatusNotifierItem ---------------------------------------------------------------
     def _sni_get(self, _conn, _sender, _path, _iface, name):
         v = GLib.Variant
@@ -256,7 +269,7 @@ class Tray:
             "AttentionIconName": lambda: v("s", ""),
             "AttentionIconPixmap": lambda: v("a(iiay)", []),
             "AttentionMovieName": lambda: v("s", ""),
-            "ToolTip": lambda: v("(sa(iiay)ss)", ("", [], self.title, "")),
+            "ToolTip": lambda: v("(sa(iiay)ss)", ("", [], self.title, self.tooltip)),
             "ItemIsMenu": lambda: v("b", False),
             "Menu": lambda: v("o", MENU_PATH),
             "IconThemePath": lambda: v("s", self.icon_theme_path),

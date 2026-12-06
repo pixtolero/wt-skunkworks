@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Read / unread: unread entries have a dot and a bold title, the feed badges and
+  the list subtitle count the unread ones, opening an entry marks it as read,
+  "Mark as unread" in the reading pane and "Mark all as read" in the menu.
+- Automatic refresh (every 30 minutes by default, configurable, 0 = off) and
+  desktop notifications for new entries (one per entry, or a summary when there
+  are more than three; a click opens the entry). The tray tooltip shows the
+  number of unread entries.
+
+### Changed
+
+- A refresh that finds the same list no longer rebuilds it, so the reading
+  position is kept.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

@@ -93,6 +93,24 @@ PyGObject). The menu entry is `data/io.github.pixtolero.WTSkunkWorks.desktop`
 and the icons are in `data/icons/hicolor`: copy them to
 `~/.local/share/applications/` and `~/.local/share/icons/hicolor/`.
 
+## Read and unread
+
+Entries you have not opened yet are shown with a dot and a bold title; the
+badge on each feed tab and the subtitle of the list show how many are unread.
+Opening an entry marks it as read. The button at the bottom of the reading pane
+marks it as unread again, and **Mark all as read** is in the main menu. The state is kept in
+`~/.local/share/wt-skunkworks/read.json`, separate from the Discord history.
+
+## Notifications and automatic refresh
+
+In **Preferences → Notifications** the app refreshes the feeds every 30 minutes
+by default (0 turns it off) and shows a desktop notification when new entries
+appear: one per entry, or a single summary when there are more than three.
+Clicking it opens the entry. Nothing is announced for what already existed when a feed was
+first loaded, nor while the window is open and in front of you. Together with
+the tray icon below, the app can stay in the background and tell you what
+is new.
+
 ## System tray and background mode
 
 In **Preferences → Background**:

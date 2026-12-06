@@ -35,6 +35,10 @@ def state_path() -> Path:
     return data_dir() / "seen.json"
 
 
+def read_state_path() -> Path:
+    return data_dir() / "read.json"
+
+
 def is_discord_webhook(url: str) -> bool:
     return bool(_WEBHOOK_RE.match((url or "").strip()))
 
@@ -51,6 +55,8 @@ class Settings:
     display_limit: int = 20   # entries shown per feed in the GUI
     discord_limit: int = 5    # max entries posted per feed and run
     run_in_background: bool = False  # tray icon, closing the window keeps the app running
+    notifications: bool = True       # desktop notification when new entries appear
+    refresh_minutes: int = 30        # automatic refresh interval, 0 = off
 
 
 def _clamp(value, low: int, high: int, default: int) -> int:
@@ -77,6 +83,9 @@ def load_settings() -> Settings:
             settings.discord_limit = _clamp(data.get("discord_limit"), 1, 10, settings.discord_limit)
             if isinstance(data.get("run_in_background"), bool):
                 settings.run_in_background = data["run_in_background"]
+            if isinstance(data.get("notifications"), bool):
+                settings.notifications = data["notifications"]
+            settings.refresh_minutes = _clamp(data.get("refresh_minutes"), 0, 240, settings.refresh_minutes)
     if settings.language not in SUPPORTED_LANGUAGES:
         settings.language = detect_language()
     return settings
