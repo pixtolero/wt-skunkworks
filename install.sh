@@ -85,7 +85,10 @@ if [ "$MODE" = "uninstall" ]; then
     info "Removing WT-SkunkWorks from $PREFIX"
     rm -f "$LAUNCHER" "$DESKTOP_FILE"
     rm -rf "$LIB_DIR"
-    rm -f "$SHARE_DIR"/icons/hicolor/*/apps/"$APP_ID".png
+    rm -f "$SHARE_DIR"/icons/hicolor/*/apps/"$APP_ID".png \
+          "$SHARE_DIR"/icons/hicolor/*/apps/"$APP_ID"-symbolic.svg
+    # The "start at login" entry made by the app's preferences would point to nothing.
+    rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$APP_ID.desktop"
     refresh_caches
     echo "Done. Your settings and history were kept:"
     echo "  ~/.config/$APP_NAME  ~/.local/share/$APP_NAME"

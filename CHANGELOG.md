@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
 - Update check: `--check-update` on the command line and a "Check for
   updates" entry in the main menu (asks GitHub for the latest release on
   request only; nothing is sent automatically).
+- System tray icon (monochrome version of the app icon) with a menu, an
+  option to keep running in the background when the window is closed and an
+  option to start at login (hidden in the tray), both in Preferences;
+  `--background` on the command line.
 - `--version` flag; `install.sh` prints the installed version.
 - `scripts/release.py` (`version`, `check`, `notes`, `prepare X.Y.Z`) and unit
   tests; CI and Release workflows run them.
