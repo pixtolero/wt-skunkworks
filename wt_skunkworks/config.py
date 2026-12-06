@@ -50,6 +50,7 @@ class Settings:
     language: str = ""
     display_limit: int = 20   # entries shown per feed in the GUI
     discord_limit: int = 5    # max entries posted per feed and run
+    run_in_background: bool = False  # tray icon, closing the window keeps the app running
 
 
 def _clamp(value, low: int, high: int, default: int) -> int:
@@ -74,6 +75,8 @@ def load_settings() -> Settings:
                 settings.language = data["language"]
             settings.display_limit = _clamp(data.get("display_limit"), 5, 50, settings.display_limit)
             settings.discord_limit = _clamp(data.get("discord_limit"), 1, 10, settings.discord_limit)
+            if isinstance(data.get("run_in_background"), bool):
+                settings.run_in_background = data["run_in_background"]
     if settings.language not in SUPPORTED_LANGUAGES:
         settings.language = detect_language()
     return settings
