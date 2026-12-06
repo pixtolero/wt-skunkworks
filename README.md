@@ -122,7 +122,10 @@ wt-skunkworks --post --limit 3 --reset
 The webhook is read from, in order: the `WT_SUGGESTIONS_WEBHOOK_URL`
 environment variable, the settings file, a `.env` file in the current
 directory. Already-posted topics are tracked in
-`~/.local/share/wt-skunkworks/seen.json`.
+`~/.local/share/wt-skunkworks/seen.json`: an entry is never sent twice, whether
+it went out from the app or from a cron job (the file is locked while posting).
+The app's "Send this entry" button tells you when an entry was already sent;
+use `--post --reset` to forget the history and send everything again.
 
 `wt_suggestions_feed.py` is kept as a drop-in replacement for the former
 script (it keeps using `suggestions_seen.json` next to it if present).

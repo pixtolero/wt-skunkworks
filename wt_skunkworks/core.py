@@ -6,12 +6,19 @@ Discord embeds are always in English. The GUI translates its own labels.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:   # not available on Windows: no cross-process lock there
+    fcntl = None
 
 from . import __version__
 
@@ -122,8 +129,31 @@ def load_state(path: Path) -> dict:
 
 
 def save_state(path: Path, state: dict) -> None:
+    """Write atomically: a crash must not leave a truncated file (it would be read as
+    "nothing seen" and everything would be posted again)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+@contextmanager
+def state_lock(path: Path):
+    """Exclusive lock for the whole load -> post -> save sequence.
+
+    The GUI and a cron job (or two cron runs) share the same state file: without
+    this, both can see an entry as new and post it twice.
+    """
+    if fcntl is None:
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name(path.name + ".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def mark_seen(state: dict, entry_ids: list[str]) -> None:
@@ -458,32 +488,41 @@ def vote_button_row(url: str) -> list[dict]:
     }]
 
 
-def build_messages(items: list[dict]) -> list[dict]:
+def build_message_groups(items: list[dict]) -> list[tuple[dict, list[str]]]:
     """
-    items: [{"embed": dict, "vote_url": str | None}, ...] in feed order.
+    items: [{"id": str, "embed": dict, "vote_url": str | None}, ...] in feed order.
+    Returns [(message, ids of the entries it carries), ...].
     Embeds without a button are packed together; an embed with a vote button
     goes alone in its message (a button belongs to the message, not an embed).
     """
-    messages: list[dict] = []
+    groups: list[tuple[dict, list[str]]] = []
     plain: list[dict] = []
+    plain_ids: list[str] = []
 
     def flush_plain():
-        nonlocal plain
-        for batch in pack_messages(plain):
-            messages.append({"embeds": batch})
-        plain = []
+        nonlocal plain, plain_ids
+        pos = 0
+        for batch in pack_messages(plain):   # keeps the order, each embed once
+            groups.append(({"embeds": batch}, plain_ids[pos:pos + len(batch)]))
+            pos += len(batch)
+        plain, plain_ids = [], []
 
     for item in items:
         if item.get("vote_url"):
             flush_plain()
-            messages.append({
+            groups.append(({
                 "embeds": [item["embed"]],
                 "components": vote_button_row(item["vote_url"]),
-            })
+            }, [item.get("id", "")]))
         else:
             plain.append(item["embed"])
+            plain_ids.append(item.get("id", ""))
     flush_plain()
-    return messages
+    return groups
+
+
+def build_messages(items: list[dict]) -> list[dict]:
+    return [message for message, _ids in build_message_groups(items)]
 
 
 def new_items(entries_by_feed: dict[str, list[Entry]], state: dict,
@@ -491,17 +530,19 @@ def new_items(entries_by_feed: dict[str, list[Entry]], state: dict,
     """Unseen entries (max `limit` per feed) as Discord items + their ids."""
     items: list[dict] = []
     ids: list[str] = []
+    queued: set[str] = set()   # the same topic must not go out twice in one run
     for feed in FEEDS:
         for entry in entries_by_feed.get(feed.key, [])[:limit]:
-            if not entry.id or entry.id in state["seen"]:
+            if not entry.id or entry.id in state["seen"] or entry.id in queued:
                 continue
+            queued.add(entry.id)
             if feed.key in ("new", "report") and not entry.detail_loaded:
                 try:
                     fetch_topic(entry)
                 except Exception:
                     pass  # keep the RSS summary
             vote_url = entry.link if (feed.vote_button and entry.link.startswith("http")) else None
-            items.append({"embed": build_embed(entry, feed), "vote_url": vote_url})
+            items.append({"id": entry.id, "embed": build_embed(entry, feed), "vote_url": vote_url})
             ids.append(entry.id)
     return items, ids
 
@@ -525,10 +566,16 @@ def _post(url: str, payload: dict):
     return resp
 
 
-def post_to_discord(webhook_url: str, items: list[dict], log=print) -> bool:
+def post_to_discord(webhook_url: str, items: list[dict], log=print, on_sent=None) -> bool:
+    """Post the items; True when every message went through.
+
+    ``on_sent(ids)`` is called right after each message that Discord accepted, so
+    the caller can record those entries at once: when a later message fails, only
+    the failed ones are retried next time instead of the whole batch.
+    """
     ok = True
     components_ok = True  # flips to False if Discord rejects buttons
-    for msg in build_messages(items):
+    for msg, ids in build_message_groups(items):
         payload = {"username": BOT_USERNAME, "embeds": msg["embeds"]}
         if "components" in msg and components_ok:
             payload["components"] = msg["components"]
@@ -541,7 +588,10 @@ def post_to_discord(webhook_url: str, items: list[dict], log=print) -> bool:
                 resp = _post(webhook_url, payload)
         else:
             resp = _post(webhook_url, payload)
-        if resp.status_code not in (200, 204):
+        if resp.status_code in (200, 204):
+            if on_sent:
+                on_sent([i for i in ids if i])
+        else:
             log(f"[ERROR] Discord webhook returned {resp.status_code}: {resp.text[:300]}")
             ok = False
     return ok
