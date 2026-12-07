@@ -419,6 +419,55 @@ _EXTRA6 = {
 for _code, _extra in _EXTRA6.items():
     STRINGS[_code].update(_extra)
 
+_EXTRA7 = {
+    "en": {"n_unread": "{n} unread", "mark_all_read": "Mark all as read", "mark_read": "Mark as read",
+           "mark_unread": "Mark as unread", "all_read": "All entries marked as read",
+           "prefs_notifications": "Notifications", "pref_notify": "Desktop notifications",
+           "pref_notify_desc": "Tell me when new entries appear",
+           "pref_refresh": "Refresh automatically",
+           "pref_refresh_desc": "Minutes between two checks, 0 turns it off",
+           "notify_many": "{n} new entries"},
+    "fr": {"n_unread": "{n} non lues", "mark_all_read": "Tout marquer comme lu", "mark_read": "Marquer comme lu",
+           "mark_unread": "Marquer comme non lu", "all_read": "Toutes les entrées sont marquées comme lues",
+           "prefs_notifications": "Notifications", "pref_notify": "Notifications du bureau",
+           "pref_notify_desc": "Me prévenir quand de nouvelles entrées apparaissent",
+           "pref_refresh": "Actualiser automatiquement",
+           "pref_refresh_desc": "Minutes entre deux vérifications, 0 pour désactiver",
+           "notify_many": "{n} nouvelles entrées"},
+    "ru": {"n_unread": "Непрочитано: {n}", "mark_all_read": "Отметить все как прочитанные",
+           "mark_read": "Отметить как прочитанное", "mark_unread": "Отметить как непрочитанное",
+           "all_read": "Все записи отмечены как прочитанные",
+           "prefs_notifications": "Уведомления", "pref_notify": "Уведомления на рабочем столе",
+           "pref_notify_desc": "Сообщать о новых записях",
+           "pref_refresh": "Обновлять автоматически",
+           "pref_refresh_desc": "Минут между проверками, 0 отключает",
+           "notify_many": "Новых записей: {n}"},
+    "es": {"n_unread": "{n} sin leer", "mark_all_read": "Marcar todo como leído", "mark_read": "Marcar como leído",
+           "mark_unread": "Marcar como no leído", "all_read": "Todas las entradas marcadas como leídas",
+           "prefs_notifications": "Notificaciones", "pref_notify": "Notificaciones de escritorio",
+           "pref_notify_desc": "Avisarme cuando aparezcan entradas nuevas",
+           "pref_refresh": "Actualizar automáticamente",
+           "pref_refresh_desc": "Minutos entre comprobaciones, 0 lo desactiva",
+           "notify_many": "{n} entradas nuevas"},
+    "de": {"n_unread": "{n} ungelesen", "mark_all_read": "Alle als gelesen markieren",
+           "mark_read": "Als gelesen markieren", "mark_unread": "Als ungelesen markieren",
+           "all_read": "Alle Einträge als gelesen markiert",
+           "prefs_notifications": "Benachrichtigungen", "pref_notify": "Desktop-Benachrichtigungen",
+           "pref_notify_desc": "Bei neuen Einträgen benachrichtigen",
+           "pref_refresh": "Automatisch aktualisieren",
+           "pref_refresh_desc": "Minuten zwischen zwei Prüfungen, 0 schaltet es aus",
+           "notify_many": "{n} neue Einträge"},
+    "it": {"n_unread": "{n} non lette", "mark_all_read": "Segna tutto come letto", "mark_read": "Segna come letta",
+           "mark_unread": "Segna come non letta", "all_read": "Tutte le voci sono segnate come lette",
+           "prefs_notifications": "Notifiche", "pref_notify": "Notifiche del desktop",
+           "pref_notify_desc": "Avvisami quando compaiono nuove voci",
+           "pref_refresh": "Aggiorna automaticamente",
+           "pref_refresh_desc": "Minuti tra due controlli, 0 per disattivare",
+           "notify_many": "{n} nuove voci"},
+}
+for _code, _extra in _EXTRA7.items():
+    STRINGS[_code].update(_extra)
+
 _current = "en"
 
 

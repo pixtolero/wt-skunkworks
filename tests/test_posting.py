@@ -46,15 +46,22 @@ class PostingTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.state_file = Path(tmp.name) / "seen.json"
+        self.feeds = {}
+        self.discord = Discord()
+        # Patched once here, not inside run_post: that one runs in several threads at once.
+        for target, name, value in (
+                (core, "_post", lambda url, payload: self.discord(url, payload)),
+                (core, "fetch_feed", lambda feed, limit: self.feeds.get(feed.key, [])),
+                (cli.config, "resolve_webhook", lambda s: WEBHOOK),
+                (cli.config, "load_settings", lambda: cli.config.Settings())):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def run_post(self, feeds, discord, **overrides):
+        self.feeds, self.discord = feeds, discord
         options = {"state_file": str(self.state_file), "limit": 10, "reset": False, "dry_run": False}
-        args = argparse.Namespace(**{**options, **overrides})
-        with mock.patch.object(core, "_post", discord), \
-                mock.patch.object(core, "fetch_feed", lambda feed, limit: feeds.get(feed.key, [])), \
-                mock.patch.object(cli.config, "resolve_webhook", lambda s: WEBHOOK), \
-                mock.patch.object(cli.config, "load_settings", lambda: cli.config.Settings()):
-            return cli.run_post(args)
+        return cli.run_post(argparse.Namespace(**{**options, **overrides}))
 
     def test_second_run_posts_nothing(self):
         feeds = {"passed": [entry("1"), entry("2")]}

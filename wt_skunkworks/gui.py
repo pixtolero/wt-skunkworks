@@ -17,7 +17,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
-from . import __version__, autostart, config, core, updates  # noqa: E402
+from . import __version__, autostart, config, core, readstate, updates  # noqa: E402
 from .tray import Tray, TrayItem  # noqa: E402
 from .i18n import LANGUAGES, set_language, t  # noqa: E402
 
@@ -126,6 +126,22 @@ class PreferencesWindow(Adw.PreferencesWindow):
         self.discord_row.connect("notify::value", self._on_discord_changed)
         general.add(self.discord_row)
 
+        # --- Notifications -------------------------------------------------
+        notify = Adw.PreferencesGroup(title=t("prefs_notifications"))
+        page.add(notify)
+
+        self.notify_row = Adw.SwitchRow(title=t("pref_notify"), subtitle=t("pref_notify_desc"))
+        self.notify_row.set_active(settings.notifications)
+        self.notify_row.connect("notify::active", self._on_notify_changed)
+        notify.add(self.notify_row)
+
+        self.refresh_row = Adw.SpinRow.new_with_range(0, 240, 5)
+        self.refresh_row.set_title(t("pref_refresh"))
+        self.refresh_row.set_subtitle(t("pref_refresh_desc"))
+        self.refresh_row.set_value(settings.refresh_minutes)
+        self.refresh_row.connect("notify::value", self._on_refresh_minutes_changed)
+        notify.add(self.refresh_row)
+
         # --- Background ------------------------------------------------------
         background = Adw.PreferencesGroup(title=t("prefs_background"))
         page.add(background)
@@ -143,6 +159,12 @@ class PreferencesWindow(Adw.PreferencesWindow):
         background.add(self.autostart_row)
 
         self.connect("close-request", self._on_close)
+
+    def _on_notify_changed(self, row, _pspec) -> None:
+        self.settings.notifications = row.get_active()
+
+    def _on_refresh_minutes_changed(self, row, _pspec) -> None:
+        self.settings.refresh_minutes = int(row.get_value())
 
     def _on_tray_changed(self, row, _pspec) -> None:
         self.settings.run_in_background = row.get_active()
@@ -216,6 +238,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.refreshing = False
         self._sending: set[str] = set()   # entries being sent to Discord right now
         self.last_refresh = 0.0       # time.monotonic() of the last finished refresh
+        self.read = readstate.ReadState(config.read_state_path())
+        self.row_widgets: dict[str, tuple[Gtk.Label, Gtk.Label]] = {}   # entry id -> (title, dot)
+        self._auto_refresh = False    # the running refresh was started by the timer
+        self._auto_source = 0
         self._populating = False
         self._state_lock = threading.Lock()
         self.nav_counts: dict[str, Gtk.Label] = {}
@@ -231,6 +257,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.search_bar.set_key_capture_widget(self)
         self.set_feed(0)
         GLib.idle_add(self._initial_refresh)
+        self.restart_auto_refresh()
 
     # -- actions ----------------------------------------------------------------
     def _build_actions(self) -> None:
@@ -243,6 +270,8 @@ class MainWindow(Adw.ApplicationWindow):
             ("open-entry", self.open_current),
             ("copy-link", self.copy_link),
             ("send-entry", self.send_current_entry),
+            ("mark-all-read", self.mark_all_read),
+            ("toggle-read", self.toggle_read_current),
         ):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", cb)
@@ -250,7 +279,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._set_entry_actions(False)
 
     def _set_entry_actions(self, enabled: bool) -> None:
-        for name in ("open-entry", "copy-link", "send-entry"):
+        for name in ("open-entry", "copy-link", "send-entry", "toggle-read"):
             self.lookup_action(name).set_enabled(enabled)
 
     # -- construction -------------------------------------------------------------
@@ -295,6 +324,7 @@ class MainWindow(Adw.ApplicationWindow):
         header.set_show_title(False)
         menu = Gio.Menu()
         menu.append(t("refresh"), "win.refresh")
+        menu.append(t("mark_all_read"), "win.mark-all-read")
         menu.append(t("preferences"), "win.preferences")
         menu.append(t("check_update"), "win.check-update")
         menu.append(t("about"), "win.about")
@@ -464,6 +494,9 @@ class MainWindow(Adw.ApplicationWindow):
         ):
             bar.pack_end(Gtk.Button(icon_name=icon_name, action_name=action,
                                     tooltip_text=tip, css_classes=["flat"]))
+        self.read_btn = Gtk.Button(icon_name="mail-unread-symbolic", action_name="win.toggle-read",
+                                   tooltip_text=t("mark_unread"), css_classes=["flat"])
+        bar.pack_end(self.read_btn)
         view.add_bottom_bar(bar)
         return view
 
@@ -475,6 +508,7 @@ class MainWindow(Adw.ApplicationWindow):
     def set_feed(self, index: int) -> None:
         self.current = index
         self.populate_list()
+        self._update_unread()
 
     def _filter_row(self, row: Gtk.ListBoxRow) -> bool:
         query = self.search_entry.get_text().strip().lower()
@@ -487,20 +521,41 @@ class MainWindow(Adw.ApplicationWindow):
         return query in f"{e.title} {e.summary} {e.author}".lower()
 
     def _entry_row(self, entry: core.Entry) -> Gtk.ListBoxRow:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3,
-                      margin_top=8, margin_bottom=8, margin_start=4, margin_end=4)
+        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8,
+                        margin_top=8, margin_bottom=8, margin_start=4, margin_end=4)
+        dot = Gtk.Label(label="●", valign=Gtk.Align.CENTER)   # unread marker
+        dot.add_css_class("accent")
+        outer.append(dot)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
         title = Gtk.Label(label=entry.title, xalign=0, wrap=True, lines=2,
                           ellipsize=Pango.EllipsizeMode.END)
-        title.add_css_class("heading")
         box.append(title)
         meta = Gtk.Label(label=f"{core.format_date(entry.published)} · {entry.author}",
                          xalign=0, ellipsize=Pango.EllipsizeMode.END)
         meta.add_css_class("dim-label")
         meta.add_css_class("caption")
         box.append(meta)
+        outer.append(box)
         row = Gtk.ListBoxRow()
-        row.set_child(box)
+        row.set_child(outer)
+        self.row_widgets[entry.id] = (title, dot)
+        self._style_row(entry.id)
         return row
+
+    def _style_row(self, entry_id: str) -> None:
+        """Unread: bold title and a dot. Read: normal, dimmed title."""
+        widgets = self.row_widgets.get(entry_id)
+        if widgets is None:
+            return
+        title, dot = widgets
+        unread = not self.read.is_read(entry_id)
+        if unread:
+            title.remove_css_class("dim-label")
+            title.add_css_class("heading")
+        else:
+            title.remove_css_class("heading")
+            title.add_css_class("dim-label")
+        dot.set_opacity(1.0 if unread else 0.0)   # keeps the titles aligned
 
     def populate_list(self) -> None:
         feed = core.FEEDS[self.current]
@@ -508,6 +563,7 @@ class MainWindow(Adw.ApplicationWindow):
         entries = self.entries.get(feed.key)
 
         self._populating = True
+        self.row_widgets = {}
         child = self.list_box.get_first_child()
         while child is not None:
             self.list_box.remove(child)
@@ -543,6 +599,8 @@ class MainWindow(Adw.ApplicationWindow):
         entry = self.visible_entries[index]
         self.selected_id[feed.key] = entry.id
         self.show_entry(entry, feed)
+        if self.get_visible():   # not while the window is hidden in the tray
+            self.mark_read([entry.id])
         if self.split.get_collapsed():
             self.split.set_show_sidebar(False)
 
@@ -580,6 +638,7 @@ class MainWindow(Adw.ApplicationWindow):
 
         self.stack.set_visible_child_name("entry")
         self.entry_scroller.get_vadjustment().set_value(0)
+        self._update_read_button()
 
     def _load_image(self, url: str, entry_id: str) -> None:
         def apply(data: bytes) -> bool:
@@ -741,10 +800,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.refresh()
         return False
 
-    def refresh(self, *_args) -> None:
+    def refresh(self, *_args, auto: bool = False) -> None:
         if self.refreshing:
             return
         self.refreshing = True
+        self._auto_refresh = auto
         self.refresh_btn.set_sensitive(False)
         if not self.visible_entries:
             self.populate_list()
@@ -763,6 +823,7 @@ class MainWindow(Adw.ApplicationWindow):
         threading.Thread(target=work, daemon=True).start()
 
     def _on_refreshed(self, results, errors) -> bool:
+        auto, self._auto_refresh = self._auto_refresh, False
         self.refreshing = False
         self.last_refresh = time.monotonic()
         self.refresh_btn.set_sensitive(True)
@@ -771,17 +832,123 @@ class MainWindow(Adw.ApplicationWindow):
             for e in fresh:
                 if e.id in loaded:
                     core.copy_detail(loaded[e.id], e)
+        feed = core.FEEDS[self.current]
+        old_ids = [e.id for e in self.visible_entries]
         self.entries.update(results)  # keep older data for feeds that failed
         self.errors = errors
-        for key, label in self.nav_counts.items():
-            if key in self.entries:
-                label.set_label(str(len(self.entries[key])))
         self.last_refresh_label.set_label(
             t("last_refresh", time=datetime.now().strftime("%H:%M")))
-        if errors:
+        if errors and not auto:
             self.toast(t("refresh_failed"))
-        self.populate_list()
+        new_entries = self.entries.get(feed.key) or []
+        if old_ids and old_ids == [e.id for e in new_entries] and feed.key not in errors:
+            # Same list as before: keep the rows and the reading position.
+            self.visible_entries = list(new_entries)
+            if self.current_entry is not None:
+                fresh_by_id = {e.id: e for e in new_entries}
+                current, current_feed = self.current_entry
+                self.current_entry = (fresh_by_id.get(current.id, current), current_feed)
+        else:
+            self.populate_list()
+        self._update_unread()
+        self._notify_new()
         return False
+
+    # -- automatic refresh and notifications ---------------------------------------------
+    def restart_auto_refresh(self) -> None:
+        if self._auto_source:
+            GLib.source_remove(self._auto_source)
+            self._auto_source = 0
+        minutes = self.settings.refresh_minutes
+        if minutes > 0:
+            self._auto_source = GLib.timeout_add_seconds(minutes * 60, self._auto_tick)
+
+    def _auto_tick(self) -> bool:
+        self.refresh(auto=True)
+        return True   # keep the timer
+
+    def _notify_new(self) -> None:
+        quiet = self.get_visible() and self.is_active()   # the user is looking at the list
+        picks = readstate.plan_notifications(
+            self.entries, [f.key for f in core.FEEDS], self.read,
+            enabled=self.settings.notifications, quiet=quiet)
+        self.read.save()
+        app = self.get_application()
+        if picks and app is not None:
+            app.notify_entries(picks)
+
+    # -- read / unread ------------------------------------------------------------------------
+    def mark_read(self, ids: list[str]) -> None:
+        if self.read.mark_read(ids):
+            self.read.save()
+            for entry_id in ids:
+                self._style_row(entry_id)
+            self._update_unread()
+            self._update_read_button()
+
+    def mark_unread(self, ids: list[str]) -> None:
+        if self.read.mark_unread(ids):
+            self.read.save()
+            for entry_id in ids:
+                self._style_row(entry_id)
+            self._update_unread()
+            self._update_read_button()
+
+    def mark_current_read(self) -> None:
+        """The window is shown again: the entry on screen counts as seen."""
+        if self.current_entry is not None:
+            self.mark_read([self.current_entry[0].id])
+
+    def toggle_read_current(self, *_args) -> None:
+        if self.current_entry is None:
+            return
+        entry_id = self.current_entry[0].id
+        if self.read.is_read(entry_id):
+            self.mark_unread([entry_id])
+        else:
+            self.mark_read([entry_id])
+
+    def mark_all_read(self, *_args) -> None:
+        ids = [e.id for items in self.entries.values() for e in items]
+        self.mark_read(ids)
+        self.toast(t("all_read"))
+
+    def _update_read_button(self) -> None:
+        if self.current_entry is None:
+            return
+        read = self.read.is_read(self.current_entry[0].id)
+        self.read_btn.set_icon_name("mail-unread-symbolic" if read else "mail-read-symbolic")
+        self.read_btn.set_tooltip_text(t("mark_unread") if read else t("mark_read"))
+
+    def _update_unread(self) -> None:
+        """Rail badges, list subtitle and tray tooltip show the unread counts."""
+        total = 0
+        self.list_title.set_subtitle("")
+        for index, feed in enumerate(core.FEEDS):
+            items = self.entries.get(feed.key)
+            if items is None:
+                continue
+            count = sum(1 for e in items if not self.read.is_read(e.id))
+            total += count
+            badge = self.nav_counts[feed.key]
+            badge.set_label(str(count))
+            badge.set_visible(count > 0)
+            if index == self.current:
+                self.list_title.set_subtitle(t("n_unread", n=count) if count else "")
+        app = self.get_application()
+        if app is not None:
+            app.set_unread(total)
+
+    def select_entry(self, feed_key: str, entry_id: str) -> None:
+        """Show a given entry (clicked notification)."""
+        index = next((i for i, f in enumerate(core.FEEDS) if f.key == feed_key), None)
+        if index is None:
+            return
+        self.selected_id[feed_key] = entry_id
+        if index == self.current:
+            self.populate_list()
+        else:
+            self.rail_buttons[index].set_active(True)
 
     # -- discord (all new entries) -------------------------------------------------------
     def send_to_discord(self, *_args) -> None:
@@ -911,12 +1078,19 @@ class BulletinApp(Adw.Application):
         self.tray: Tray | None = None
         self._start_hidden = background   # --background: open in the tray, not as a window
         self._held = False
+        self._unread = 0
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", lambda *_: self.quit())
         self.add_action(quit_action)
+        show_action = Gio.SimpleAction.new("show-window", None)   # click on a notification
+        show_action.connect("activate", lambda *_: self.show_window())
+        self.add_action(show_action)
+        entry_action = Gio.SimpleAction.new("show-entry", GLib.VariantType.new("s"))
+        entry_action.connect("activate", self._on_show_entry)
+        self.add_action(entry_action)
         self.set_accels_for_action("win.refresh", ["<primary>r", "F5"])
         self.set_accels_for_action("win.preferences", ["<primary>comma"])
         self.set_accels_for_action("app.quit", ["<primary>q"])
@@ -982,6 +1156,7 @@ class BulletinApp(Adw.Application):
                 on_availability_changed=self._tray_availability,
             )
             self.tray = tray if tray.start() else None
+            self.set_unread(self._unread)
         elif not self.settings.run_in_background and self.tray is not None:
             self.tray.stop()
             self.tray = None
@@ -991,6 +1166,8 @@ class BulletinApp(Adw.Application):
     def apply_settings(self) -> None:
         """Called when the preferences are closed."""
         self._sync_tray()
+        if self.window is not None:
+            self.window.restart_auto_refresh()
 
     def _wait_for_tray(self, attempts: int) -> None:
         def check() -> bool:
@@ -1008,6 +1185,36 @@ class BulletinApp(Adw.Application):
         if not available and self.window is not None and not self.window.get_visible():
             self.show_window()
 
+    # -- unread count and notifications --------------------------------------------------
+    def set_unread(self, total: int) -> None:
+        self._unread = total
+        if self.tray is not None:
+            self.tray.set_tooltip(t("n_unread", n=total) if total else "")
+
+    def notify_entries(self, picks: list) -> None:
+        """Desktop notifications for [(feed key, entry), ...]; a click opens the entry."""
+        icon = Gio.ThemedIcon.new(APP_ID)
+        if len(picks) <= 3:
+            for key, entry in picks:
+                note = Gio.Notification.new(entry.title)
+                note.set_body(t(f"status_{key}"))
+                note.set_icon(icon)
+                note.set_default_action_and_target_value(
+                    "app.show-entry", GLib.Variant("s", f"{key}\n{entry.id}"))
+                self.send_notification(f"entry-{entry.id}", note)
+        else:
+            note = Gio.Notification.new(t("notify_many", n=len(picks)))
+            note.set_body("\n".join(e.title for _key, e in picks[:3]) + "\n…")
+            note.set_icon(icon)
+            note.set_default_action("app.show-window")
+            self.send_notification("new-entries", note)
+
+    def _on_show_entry(self, _action, param) -> None:
+        self.show_window()
+        key, _sep, entry_id = param.get_string().partition("\n")
+        if self.window is not None:
+            self.window.select_entry(key, entry_id)
+
     def hide_to_tray(self) -> bool:
         """Close request of the window: hide it when the tray can bring it back."""
         if not self.background_active() or self.window is None:
@@ -1021,6 +1228,7 @@ class BulletinApp(Adw.Application):
             return
         self._release()
         self.window.present()
+        self.window.mark_current_read()
         self.window.refresh_if_stale()
 
     def toggle_window(self) -> None:
