@@ -1,5 +1,19 @@
 # WT-SkunkWorks
 
+> [!WARNING]
+> **This project is discontinued.**
+>
+> On 7 December 2026 Gaijin Entertainment announced the
+> [closure of the War Thunder forum](https://warthunder.com/en/news/10366-the-war-thunder-forum-closure-en):
+> it goes **read-only on 28 December 2026** and is **removed after 8 February 2027**,
+> with all its content deleted. WT-SkunkWorks only reads the suggestion feeds of
+> that forum, so once it is closed there is nothing left for it to show or to
+> post, and development stops. Gaijin says that discussions move to a new
+> Discord server.
+>
+> The code stays here under the MIT license, as it is, with no further updates
+> or support. Until the forum disappears the app keeps working as before.
+
 Licensed under the [MIT License](LICENSE).
 
 A GTK4 / libadwaita reader for the War Thunder forum suggestion feeds, with
